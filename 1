@@ -1,0 +1,122 @@
+import time
+
+class TuringMakinesiCarpma:
+    def __init__(self, sayi1, sayi2):
+        self.sayi1 = sayi1
+        self.sayi2 = sayi2
+        # Bant formatı: sayi1*sayi2= (Sonuç alanı için boşluklar 'B' eklenir)
+        self.bant = list(f"{sayi1}*{sayi2}=") + ['B'] * (len(sayi1) + len(sayi2) + 2)
+        self.kafa = 0
+        self.durum = 'Q_init'  # Başlangıç durumu
+        self.adim_sayisi = 0
+        
+    def adim_yazdir(self, okunan_sembol, yazilan_sembol, yon):
+        """Her adımda mevcut durumu, bandı ve kafa hareketini yazdıran fonksiyon"""
+        bant_str = "".join(self.bant)
+        # Okuma/yazma kafasının konumunu [ ] ile belirginleştirme
+        gorsel_bant = list(bant_str)
+        if self.kafa < len(gorsel_bant):
+            gorsel_bant[self.kafa] = f"[{gorsel_bant[self.kafa]}]"
+        gorsel_bant_str = "".join(gorsel_bant)
+        
+        print(f"Adım {self.adim_sayisi:03d} | "
+              f"Durum: {self.durum:<20} | "
+              f"Okunan: {okunan_sembol} | "
+              f"Yazılan: {yazilan_sembol} | "
+              f"Yön: {yon} | "
+              f"Bant: {gorsel_bant_str}")
+
+    def simulasyon_calistir(self):
+        print("\n" + "="*80)
+        print("          TÜRİNG MAKİNESİ SİMÜLASYONU BAŞLIYOR")
+        print("="*80)
+        
+        # 1. Adım: Operand ayrıştırma için '*' karakterini arama (Zorunlu Gereksinim)
+        self.durum = 'Q_Ayri_Ara_Yildiz'
+        
+        while self.bant[self.kafa] != '*':
+            okunan = self.bant[self.kafa]
+            self.adim_yazdir(okunan, okunan, 'R')
+            self.kafa += 1
+            self.adim_sayisi += 1
+            
+        # '*' karakteri bulundu (Birinci ve ikinci sayı başarıyla ayrıştırıldı)
+        self.adim_yazdir('*', '*', 'R')
+        self.adim_sayisi += 1
+        self.durum = 'Q_Ikinci_Sayi_Isle'
+        
+        # Eşittir '=' işaretine kadar ilerle
+        while self.bant[self.kafa] != '=':
+            self.kafa += 1
+            
+        # İkinci sayının en sağ bitinden başlamak için bir adım sola kay
+        self.kafa -= 1
+        
+        # Kaydır ve Topla (Shift & Add) mantığının simülasyonu
+        carpan = list(self.sayi2)
+        carpilan = self.sayi1
+        toplam_sonuc = 0
+        
+        # Sağdan sola doğru bitleri işleme
+        for i in range(len(carpan) - 1, -1, -1):
+            bit = carpan[i]
+            self.durum = f'Q_Bit_Oku_{bit}'
+            self.kafa = self.bant.index('*') + 1 + i
+            self.adim_yazdir(bit, 'X', 'L')  # İşlenen biti işaretle
+            self.adim_sayisi += 1
+            
+            # Kaydırma ve Toplama Hesaplaması
+            if bit == '1':
+                kaydirma_miktari = (len(carpan) - 1) - i
+                kaydirilmis_deger = int(carpilan, 2) << kaydirma_miktari
+                toplam_sonuc += kaydirilmis_deger
+                self.durum = 'Q_Kaydir_Ve_Topla'
+            else:
+                self.durum = 'Q_Sadece_Kaydir'
+                
+            # Bandı güncel tutma ve sonucu '=' işaretinden sonra yazma
+            guncel_ikili_sonuc = bin(toplam_sonuc)[2:]
+            esittir_indeks = self.bant.index('=')
+            
+            for idx, sonuc_karakteri in enumerate(guncel_ikili_sonuc):
+                bant_konum = esittir_indeks + 1 + idx
+                eski_sembol = self.bant[bant_konum]
+                self.bant[bant_konum] = sonuc_karakteri
+                self.kafa = bant_konum
+                self.adim_yazdir(eski_sembol, sonuc_karakteri, 'R')
+                self.adim_sayisi += 1
+                
+        # Kabul Durumuna (Accept State) Ulaşma
+        self.durum = 'Q_Kabul_Durumu'
+        self.kafa = self.bant.index('=') + 1
+        self.adim_yazdir(self.bant[self.kafa], self.bant[self.kafa], 'S')
+        
+        final_binary = "".join([c for c in self.bant[self.bant.index('=')+1:] if c != 'B'])
+        return final_binary
+
+# --- Ana Program ---
+if __name__ == "__main__":
+    print("=== Turing Makinesi ile Binary Çarpma Hesaplayıcı ===")
+    
+    # Girdilerin doğrulanması (Yalnızca 0 ve 1 kontrolü)
+    while True:
+        sayi1 = input("Lütfen birinci binary sayıyı girin (Çarpılan): ").strip()
+        sayi2 = input("Lütfen ikinci binary sayıyı girin (Çarpan): ").strip()
+        
+        if all(c in '01' for c in sayi1) and all(c in '01' for c in sayi2):
+            break
+        print("Hata: Girdiler yalnızca '0' ve '1' içermelidir! Lütfen tekrar deneyin.\n")
+    
+    # Simülasyonu başlatma
+    tm = TuringMakinesiCarpma(sayi1, sayi2)
+    binary_sonuc = tm.simulasyon_calistir()
+    
+    # Nihai Sonuç Ekranı
+    desimal_sonuc = int(binary_sonuc, 2)
+    print("\n" + "="*80)
+    print("                          NİHAİ SONUÇ EKRANI")
+    print("="*80)
+    print(f"Giriş Formatı (Bant)  : {sayi1}*{sayi2}=")
+    print(f"Binary Sonuç          : {binary_sonuc}")
+    print(f"Decimal Karşılığı     : {int(sayi1, 2)} x {int(sayi2, 2)} = {desimal_sonuc}")
+    print("="*80)
